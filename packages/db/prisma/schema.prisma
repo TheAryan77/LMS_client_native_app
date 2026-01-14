@@ -1,0 +1,141 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  TEACHER
+  STUDENT
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role
+  createdAt DateTime @default(now())
+
+  studentProfile StudentProfile?
+  teacherProfile TeacherProfile?
+
+  taughtSubjects Subject[]   @relation("TeacherSubjects")
+  enrollments    Enrollment[]
+  quizAttempts   QuizAttempt[]
+}
+
+model StudentProfile {
+  userId   String @id
+  school   String
+  class    String
+  board    String?
+
+  user User @relation(fields: [userId], references: [id])
+}
+model TeacherProfile {
+  userId     String @id
+  experience String?
+  bio        String?
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model Course {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  imageUrl    String
+  price       Int
+  isPublished Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  subjects     Subject[]
+  enrollments  Enrollment[]
+}
+model Subject {
+  id        String   @id @default(uuid())
+  name      String
+  courseId  String
+  teacherId String
+
+  course    Course @relation(fields: [courseId], references: [id])
+  teacher   User   @relation("TeacherSubjects", fields: [teacherId], references: [id])
+
+  lectures  Lecture[]
+  quizzes   Quiz[]
+}
+
+model Lecture {
+  id        String   @id @default(uuid())
+  title     String
+  videoKey  String
+  order     Int
+  subjectId String
+
+  subject   Subject @relation(fields: [subjectId], references: [id])
+}
+
+model Quiz {
+  id        String   @id @default(uuid())
+  title     String
+  subjectId String
+
+  subject   Subject   @relation(fields: [subjectId], references: [id])
+  questions Question[]
+  attempts  QuizAttempt[]
+}
+
+model QuizAttempt {
+  id        String   @id @default(uuid())
+  quizId    String
+  userId    String
+  score     Int
+  createdAt DateTime @default(now())
+
+  quiz Quiz @relation(fields: [quizId], references: [id])
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([quizId, userId])
+}
+
+
+model Question {
+  id            String   @id @default(uuid())
+  quizId        String
+  text          String
+  options       String[]
+  correctOption Int
+
+  quiz Quiz @relation(fields: [quizId], references: [id])
+}
+
+
+model Enrollment {
+  id        String        @id @default(uuid())
+  userId    String
+  courseId  String
+  status    PaymentStatus
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id])
+  course Course @relation(fields: [courseId], references: [id])
+
+  @@unique([userId, courseId])
+}
