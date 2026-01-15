@@ -1,8 +1,54 @@
 import Router from "express"
 import { authMiddleware } from "../middlewares/auth";
-import {studentProfileSchema, TeacherProfileSchema} from "../types/types"
+import {studentProfileSchema, TeacherProfileSchema, UserProfileUpdateSchema} from "../types/types"
 import {prisma} from "db"
 export const router = Router();
+
+const buildUserResponse = async (userId: string) => {
+    const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+            avatarUrl: true,
+            createdAt: true
+        }
+    });
+
+    if(!user){
+        return null;
+    }
+
+    if(user.role === "STUDENT"){
+        const studentProfile = await prisma.studentProfile.findUnique({
+            where: { userId }
+        });
+        return {
+            ...user,
+            studentProfile,
+            teacherProfile: null
+        }
+    }
+
+    if(user.role === "TEACHER"){
+        const teacherProfile = await prisma.teacherProfile.findUnique({
+            where: { userId }
+        });
+        return {
+            ...user,
+            teacherProfile,
+            studentProfile: null
+        }
+    }
+
+    return {
+        ...user,
+        studentProfile: null,
+        teacherProfile: null
+    }
+}
 
 router.post("/me/student-profile",authMiddleware,async(req,res)=>{
         
@@ -28,20 +74,27 @@ router.post("/me/student-profile",authMiddleware,async(req,res)=>{
         })
     }
 
-    const success = await prisma.studentProfile.create({
-        data: {
+    const profile = await prisma.studentProfile.upsert({
+        where: {
+            userId: user.id
+        },
+        update: {
+            school: parsedData.data.school,
+            class: parsedData.data.class,
+            board: parsedData.data.board ?? null
+        },
+        create: {
             userId: user.id,
             school: parsedData.data.school,
             class: parsedData.data.class,
-            board: parsedData.data.board
+            board: parsedData.data.board ?? null
         }
     })
 
-    if(success){
-        return res.status(200).json({
-            message: "Profile created successfully"
-        })
-    }
+    return res.status(200).json({
+        message: "Profile saved successfully",
+        studentProfile: profile
+    })
 })      
 
 router.post("/me/teacher-profile",authMiddleware,async(req,res)=>{
@@ -67,69 +120,119 @@ router.post("/me/teacher-profile",authMiddleware,async(req,res)=>{
         })
     }
 
-    const success = await prisma.teacherProfile.create({
-        data: {
+    const profile = await prisma.teacherProfile.upsert({
+        where: {
+            userId: user.id
+        },
+        update: {
+            experience: parsedData.data.experience ?? null,
+            bio: parsedData.data.bio ?? null
+        },
+        create: {
             userId: user.id,
-            experience: parsedData.data.experience,
-            bio: parsedData.data.bio
+            experience: parsedData.data.experience ?? null,
+            bio: parsedData.data.bio ?? null
         }
     })
 
-    if(!success){
-        return res.status(400).json({
-            message: "Profile Cannot be created"
-        })
-    }
     return res.status(200).json({
-        message: "Profile created successfully"
+        message: "Profile saved successfully",
+        teacherProfile: profile
     })
     
 })
 
 
-router.get("/me",authMiddleware,async(req,res)=>{
-    const userId = req.user!.userId;
-    const user = await prisma.user.findUnique({
+router.put("/me",authMiddleware,async(req,res)=>{
+    const parsedData = UserProfileUpdateSchema.safeParse(req.body);
+
+    if(!parsedData.success){
+        return res.status(400).json({
+            message: "Invalid data"
+        })
+    }
+
+    if(typeof parsedData.data.name === "undefined" && typeof parsedData.data.avatarUrl === "undefined"){
+        return res.status(400).json({
+            message: "Nothing to update"
+        })
+    }
+
+    const updateData: Record<string, string | null> = {};
+    if(typeof parsedData.data.name !== "undefined"){
+        updateData.name = parsedData.data.name;
+    }
+    if(typeof parsedData.data.avatarUrl !== "undefined"){
+        updateData.avatarUrl = parsedData.data.avatarUrl === "" ? null : parsedData.data.avatarUrl;
+    }
+
+    const updatedUser = await prisma.user.update({
         where: {
-            id: userId
-        }
-    })
-    if(!user){
+            id: req.user!.userId
+        },
+        data: updateData
+    });
+
+    const payload = await buildUserResponse(updatedUser.id);
+
+    return res.status(200).json(payload);
+})
+
+
+router.get("/me",authMiddleware,async(req,res)=>{
+    const payload = await buildUserResponse(req.user!.userId);
+
+    if(!payload){
         return res.status(404).json({
             error: "User not found"
         })
     }
-    if(user.role == "STUDENT"){
-        const studentProfile = await prisma.studentProfile.findUnique({
-            where: {
-                userId: user.id
-            }
-        })
-        if(!studentProfile){
-            return res.status(404).json({
-                error: "Student profile not found"
-            })
+
+    return res.status(200).json(payload)
+})
+
+router.get("/me/courses",authMiddleware,async(req,res)=>{
+    const userId = req.user!.userId;    
+
+    const courses = await prisma.enrollment.findMany({
+        where: {
+            userId,
+            status: "SUCCESS"
         }
-        return res.status(200).json({
-            ...user,
-            studentProfile
+        ,include: {
+        course: true
+      }
+    })
+    if(!courses.length){
+        return res.status(404).json({
+            message:"No courses found"
         })
     }
-    else if(user.role=="TEACHER"){
-        const teacherProfile = await prisma.teacherProfile.findUnique({
-            where: {
-                userId: user.id
-            }
-        })
-        if(!teacherProfile){
-            return res.status(404).json({
-                error: "Teacher profile not found"
-            })
-        }
-        return res.status(200).json({
-            ...user,
-            teacherProfile
+    return res.status(200).json({
+        courses
+    })
+})
+router.get("/subjects/:subjectId/lectures",authMiddleware,async (req,res)=>{
+    const subjectId = req.params.subjectId as string;
+    if(!subjectId){
+        return res.status(400).json({
+            message: "Subject id not found"
         })
     }
-    return res.status(200).json(user)
+    const subject = await prisma.subject.findUnique({
+        where: {
+            id: subjectId
+        },
+        include:{
+            lectures: true
+        }
+    })
+    if(!subject){
+        return res.status(404).json({
+            message: "Subject not found"
+        })
+    }
+    return res.status(200).json({
+        lectures: subject.lectures
+    })
 })

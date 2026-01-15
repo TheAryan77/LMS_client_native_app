@@ -13,11 +13,13 @@ import { colors } from '../constants/colors';
 import { CourseCard } from '../components/CourseCard';
 import { enrollmentAPI } from '../services/api';
 import { Enrollment } from '../types';
+import { useAuthStore } from '../store/authStore';
 
 export const MyCoursesScreen = ({ navigation }: any) => {
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const user = useAuthStore((state) => state.user);
 
   const fetchEnrollments = async () => {
     try {
@@ -103,7 +105,10 @@ export const MyCoursesScreen = ({ navigation }: any) => {
           <CourseCard
             course={item.course}
             onPress={() =>
-              navigation.navigate('CourseDetail', { courseId: item.courseId })
+              navigation.navigate(
+                user?.role === 'STUDENT' ? 'CourseStudy' : 'CourseDetail',
+                { courseId: item.courseId },
+              )
             }
           />
         )}

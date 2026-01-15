@@ -302,6 +302,11 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     alignItems: 'flex-start',
   },
+  price: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: colors.text,
+  },
   sectionCard: {
     backgroundColor: colors.card,
     borderRadius: 24,

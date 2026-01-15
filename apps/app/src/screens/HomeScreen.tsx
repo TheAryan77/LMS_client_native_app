@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
+  Image,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -53,13 +54,26 @@ export const HomeScreen = ({ navigation }: any) => {
         style={styles.heroCard}
       >
         <View style={styles.heroTopRow}>
-          <View style={styles.badge}>
-            <Ionicons name="flash" size={14} color={colors.white} />
-            <Text style={styles.badgeText}>Realtime learning graph</Text>
-          </View>
+          <TouchableOpacity style={styles.profileChip} onPress={() => navigation.navigate('Profile')}>
+            {user?.avatarUrl ? (
+              <Image source={{ uri: user.avatarUrl }} style={styles.heroAvatar} />
+            ) : (
+              <View style={styles.heroAvatarFallback}>
+                <Ionicons name="person" size={18} color={colors.white} />
+              </View>
+            )}
+            <View>
+              <Text style={styles.heroName}>{user?.name || 'Creator'}</Text>
+              <Text style={styles.heroRole}>{(user?.role || 'student').toLowerCase()}</Text>
+            </View>
+          </TouchableOpacity>
           <TouchableOpacity style={styles.logoutBadge} onPress={() => logout()}>
             <Ionicons name="log-out-outline" size={16} color={colors.white} />
           </TouchableOpacity>
+        </View>
+        <View style={styles.badge}>
+          <Ionicons name="flash" size={14} color={colors.white} />
+          <Text style={styles.badgeText}>Realtime learning graph</Text>
         </View>
         <Text style={styles.heroTitle}>Hi {user?.name?.split(' ')[0] || 'Creator'},</Text>
         <Text style={styles.heroSubtitle}>
@@ -182,6 +196,36 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 24,
+  },
+  profileChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    columnGap: 12,
+  },
+  heroAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+  },
+  heroAvatarFallback: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: colors.white + '40',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroName: {
+    color: colors.white,
+    fontWeight: '700',
+    fontSize: 16,
+  },
+  heroRole: {
+    color: colors.white,
+    opacity: 0.7,
+    textTransform: 'capitalize',
+    fontSize: 12,
   },
   badge: {
     flexDirection: 'row',

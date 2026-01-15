@@ -11,7 +11,17 @@ import { RegisterScreen } from '../screens/RegisterScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { MyCoursesScreen } from '../screens/MyCoursesScreen';
 import { CourseDetailScreen } from '../screens/CourseDetailScreen';
+import { CourseStudyScreen } from '../screens/CourseStudyScreen';
 import { CreateCourseScreen } from '../screens/CreateCourseScreen';
+import { ManageCoursesScreen } from '../screens/ManageCoursesScreen';
+import { TeacherCoursesScreen } from '../screens/TeacherCoursesScreen';
+import { TeacherSubjectsScreen } from '../screens/TeacherSubjectsScreen';
+import { ProfileScreen } from '../screens/ProfileScreen';
+import { AssignCourseScreen } from '../screens/AssignCourseScreen';
+import { UploadLectureScreen } from '../screens/UploadLectureScreen';
+import { CreateQuizScreen } from '../screens/CreateQuizScreen';
+import { QuizPracticeScreen } from '../screens/QuizPracticeScreen';
+import { EditCourseScreen } from '../screens/EditCourseScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -67,15 +77,40 @@ const MainTabs = () => {
           tabBarIcon: ({ focused }) => tabIcon('play-circle-outline', focused),
         }}
       />
-      {user?.role === 'ADMIN' && (
+      {user?.role === 'TEACHER' && (
         <Tab.Screen
-          name="Create"
-          component={CreateCourseScreen}
+          name="TeacherSubjects"
+          component={TeacherSubjectsScreen}
           options={{
-            tabBarIcon: ({ focused }) => tabIcon('add-circle-outline', focused),
+            tabBarIcon: ({ focused }) => tabIcon('easel-outline', focused),
           }}
         />
       )}
+      {user?.role === 'TEACHER' && (
+        <Tab.Screen
+          name="AssignedCourses"
+          component={TeacherCoursesScreen}
+          options={{
+            tabBarIcon: ({ focused }) => tabIcon('reader-outline', focused),
+          }}
+        />
+      )}
+      {user?.role === 'ADMIN' && (
+        <Tab.Screen
+          name="Manage"
+          component={ManageCoursesScreen}
+          options={{
+            tabBarIcon: ({ focused }) => tabIcon('albums-outline', focused),
+          }}
+        />
+      )}
+      <Tab.Screen
+        name="Profile"
+        component={ProfileScreen}
+        options={{
+          tabBarIcon: ({ focused }) => tabIcon('person-circle-outline', focused),
+        }}
+      />
     </Tab.Navigator>
   );
 };
@@ -116,7 +151,13 @@ export const AppNavigator = () => {
           <>
             <Stack.Screen name="MainTabs" component={MainTabs} />
             <Stack.Screen name="CourseDetail" component={CourseDetailScreen} />
+            <Stack.Screen name="CourseStudy" component={CourseStudyScreen} />
+            <Stack.Screen name="QuizPractice" component={QuizPracticeScreen} />
             <Stack.Screen name="CreateCourse" component={CreateCourseScreen} />
+            <Stack.Screen name="AssignCourse" component={AssignCourseScreen} />
+            <Stack.Screen name="UploadLecture" component={UploadLectureScreen} />
+            <Stack.Screen name="CreateQuiz" component={CreateQuizScreen} />
+            <Stack.Screen name="EditCourse" component={EditCourseScreen} />
           </>
         ) : (
           <>

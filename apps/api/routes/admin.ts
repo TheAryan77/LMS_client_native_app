@@ -1,10 +1,10 @@
 import {Router} from "express";
 import {prisma} from "db"
 import { authMiddleware,adminMiddleware } from "../middlewares/auth";
-import { CourseCreateSchema,SubjectCreateSchema,AssignTeacherSchema } from "../types/types";
+import { CourseCreateSchema,SubjectCreateSchema,AssignTeacherSchema, CourseAssignmentSchema } from "../types/types";
 export const router = Router();
 
-router.post("/course",authMiddleware,async(req,res)=>{
+router.post("/course",authMiddleware,adminMiddleware,async(req,res)=>{
     const parsedData = CourseCreateSchema.safeParse(req.body);
     if(!parsedData.success){
         return res.status(400).json({
@@ -31,7 +31,7 @@ router.post("/course",authMiddleware,async(req,res)=>{
     })
 })
 
-router.put("/course/:courseId",authMiddleware,async(req:any,res:any)=>{
+router.put("/course/:courseId",authMiddleware,adminMiddleware,async(req,res)=>{
     const courseId = req.params.courseId as string;
     const parsedData = CourseCreateSchema.safeParse(req.body);
     if(!parsedData.success){
@@ -61,7 +61,7 @@ router.put("/course/:courseId",authMiddleware,async(req:any,res:any)=>{
     }
 })
 
-router.post("/course/:courseId/publish",authMiddleware,async(req,res)=>{
+router.post("/course/:courseId/publish",authMiddleware,adminMiddleware,async(req,res)=>{
     const courseId = req.params.courseId as string;
     if(!courseId){
         return res.status(400).json({
@@ -93,30 +93,113 @@ router.post("/course/:courseId/publish",authMiddleware,async(req,res)=>{
     })
 })
 
-router.get("/courses",authMiddleware,async(req,res)=>{
-    const courses = await prisma.course.findMany({
-        where: {
-            isPublished: true
+router.get("/courses",authMiddleware,adminMiddleware,async(req,res)=>{
+  const courses = await prisma.course.findMany({
+    orderBy: {
+      createdAt: "desc"
+    },
+    include: {
+      assignments: {
+        include: {
+          teacher: true
         }
-    })
+      }
+    }
+  })
     return res.status(200).json({
         message:"Courses fetched",
         courses
     })
 })
 
-router.post("/courses/:coursesId/subjects",authMiddleware,async(req,res)=>{
-    if(!req.user?.role){
-        return res.status(401).json({
-            message:"Unauthorized"
-        })
+router.post("/courses/:courseId/assignments",authMiddleware,adminMiddleware,async(req,res)=>{
+  const courseId = req.params.courseId as string;
+  if(!courseId){
+    return res.status(400).json({
+      message:"Invalid course id"
+    })
+  }
+
+  const parsedData = CourseAssignmentSchema.safeParse(req.body);
+  if(!parsedData.success){
+    return res.status(400).json({
+      message:"Invalid data"
+    })
+  }
+
+  const course = await prisma.course.findUnique({
+    where: { id: courseId }
+  });
+
+  if(!course){
+    return res.status(404).json({
+      message:"Course not found"
+    })
+  }
+
+  const teacher = await prisma.user.findUnique({
+    where: { id: parsedData.data.teacherId }
+  });
+
+  if(!teacher || teacher.role !== "TEACHER"){
+    return res.status(400).json({
+      message:"Invalid teacher"
+    })
+  }
+
+  const assignment = await prisma.courseAssignment.upsert({
+    where: {
+      courseId_teacherId: {
+        courseId,
+        teacherId: parsedData.data.teacherId
+      }
+    },
+    update: {},
+    create: {
+      courseId,
+      teacherId: parsedData.data.teacherId
+    },
+    include: {
+      teacher: true
     }
-    const courseId = req.params.coursesId as string;
-    if(courseId){
-        return res.status(400).json({
-            message:"Invalid course id"
-        })
+  });
+
+  return res.status(200).json({
+    message:"Teacher assigned to course",
+    assignment
+  })
+})
+
+router.get("/courses/:courseId/assignments",authMiddleware,adminMiddleware,async(req,res)=>{
+  const courseId = req.params.courseId as string;
+  if(!courseId){
+    return res.status(400).json({
+      message:"Invalid course id"
+    })
+  }
+
+  const assignments = await prisma.courseAssignment.findMany({
+    where: { courseId },
+    include: {
+      teacher: true
+    },
+    orderBy: {
+      assignedAt: "desc"
     }
+  });
+
+  return res.status(200).json({
+    assignments
+  })
+})
+
+router.post("/courses/:courseId/subjects",authMiddleware,adminMiddleware,async(req,res)=>{
+  const courseId = req.params.courseId as string;
+  if(!courseId){
+    return res.status(400).json({
+      message:"Invalid course id"
+    })
+  }
     const parsedData = SubjectCreateSchema.safeParse(req.body);
     if (!parsedData.success) {
       return res.status(400).json({
@@ -156,7 +239,35 @@ router.post("/courses/:coursesId/subjects",authMiddleware,async(req,res)=>{
 
 })
 
-router.put("subjects/:subjectId/assign-teacher",adminMiddleware,async(req,res)=>{
+router.get("/courses/:courseId/subjects",authMiddleware,adminMiddleware,async(req,res)=>{
+  const courseId = req.params.courseId as string;
+  if(!courseId){
+    return res.status(400).json({
+      message: "Invalid course id"
+    })
+  }
+
+  const subjects = await prisma.subject.findMany({
+    where: { courseId },
+    include: {
+      teacher: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          avatarUrl: true
+        }
+      }
+    },
+    orderBy: {
+      name: "asc"
+    }
+  });
+
+  return res.status(200).json({ subjects });
+})
+
+router.put("/subjects/:subjectId/assign-teacher",authMiddleware,adminMiddleware,async(req,res)=>{
     const subjectId = req.params.subjectId as string;
     const parsedData = AssignTeacherSchema.safeParse(req.body);
     if (!parsedData.success) {
@@ -200,10 +311,21 @@ router.put("subjects/:subjectId/assign-teacher",adminMiddleware,async(req,res)=>
 })
 
 
-router.get("/teachers",adminMiddleware,async(req,res)=>{
+router.get("/teachers",authMiddleware,adminMiddleware,async(req,res)=>{
     const teachers = await prisma.user.findMany({
         where: {
             role: "TEACHER"
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          avatarUrl: true,
+          createdAt: true
+        },
+        orderBy: {
+          createdAt: "desc"
         }
     })
     if(!teachers){

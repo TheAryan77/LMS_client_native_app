@@ -11,6 +11,7 @@ interface AuthState {
   register: (data: any) => Promise<void>;
   logout: () => Promise<void>;
   loadUser: () => Promise<void>;
+  refreshUser: () => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
@@ -52,5 +53,10 @@ export const useAuthStore = create<AuthState>((set) => ({
     } catch (error) {
       set({ isLoading: false });
     }
+  },
+
+  refreshUser: async () => {
+    const response = await authAPI.getMe();
+    set({ user: response.data });
   },
 }));

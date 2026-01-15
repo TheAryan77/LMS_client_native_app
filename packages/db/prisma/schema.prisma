@@ -31,6 +31,7 @@ model User {
   email     String   @unique
   password  String
   role      Role
+  avatarUrl String?
   createdAt DateTime @default(now())
 
   studentProfile StudentProfile?
@@ -39,6 +40,7 @@ model User {
   taughtSubjects Subject[]   @relation("TeacherSubjects")
   enrollments    Enrollment[]
   quizAttempts   QuizAttempt[]
+  courseAssignments CourseAssignment[] @relation("TeacherCourseAssignments")
 }
 
 model StudentProfile {
@@ -68,6 +70,7 @@ model Course {
 
   subjects     Subject[]
   enrollments  Enrollment[]
+  assignments  CourseAssignment[]
 }
 model Subject {
   id        String   @id @default(uuid())
@@ -138,4 +141,16 @@ model Enrollment {
   course Course @relation(fields: [courseId], references: [id])
 
   @@unique([userId, courseId])
+}
+
+model CourseAssignment {
+  id         String   @id @default(uuid())
+  courseId   String
+  teacherId  String
+  assignedAt DateTime @default(now())
+
+  course  Course @relation(fields: [courseId], references: [id])
+  teacher User   @relation("TeacherCourseAssignments", fields: [teacherId], references: [id])
+
+  @@unique([courseId, teacherId])
 }

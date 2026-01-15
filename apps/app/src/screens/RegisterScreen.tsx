@@ -15,7 +15,40 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/colors';
 import { useAuthStore } from '../store/authStore';
 
+const roleOptions = ['STUDENT', 'TEACHER', 'ADMIN'] as const;
+
 export const RegisterScreen = ({ navigation }: any) => {
+  const register = useAuthStore((state) => state.register);
+
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [role, setRole] = useState<(typeof roleOptions)[number]>('STUDENT');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState(false);
+
+  const handleRegister = async () => {
+    if (!name || !email || !password) {
+      setError('Please fill in all fields');
+      return;
+    }
+
+    setError('');
+    setSuccess(false);
+    setLoading(true);
+
+    try {
+      await register({ name, email, password, role });
+      setSuccess(true);
+      setTimeout(() => navigation.navigate('Login'), 1200);
+    } catch (err: any) {
+      setError(err.response?.data?.error || 'Registration failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <KeyboardAvoidingView
       style={styles.container}
@@ -32,8 +65,8 @@ export const RegisterScreen = ({ navigation }: any) => {
           </View>
           <Text style={styles.title}>Launch your learning studio</Text>
           <Text style={styles.subtitle}>
-            Secure courses, learner CRM, and payouts. Tell us who you are and we’ll
-            personalize the control center.
+            Secure courses, learner CRM, and payouts. Tell us who you are and we’ll personalize your
+            control center.
           </Text>
         </View>
 
@@ -78,13 +111,14 @@ export const RegisterScreen = ({ navigation }: any) => {
           <View style={styles.inputBlock}>
             <Text style={styles.label}>Role focus</Text>
             <View style={styles.roleRow}>
-              {(['STUDENT', 'TEACHER', 'ADMIN'] as const).map((r) => {
-                const active = role === r;
+              {roleOptions.map((option) => {
+                const active = role === option;
                 return (
                   <TouchableOpacity
-                    key={r}
+                    key={option}
                     style={[styles.roleChip, active && styles.roleChipActive]}
-                    onPress={() => setRole(r)}
+                    onPress={() => setRole(option)}
+                    activeOpacity={0.9}
                   >
                     <Ionicons
                       name={active ? 'radio-button-on' : 'radio-button-off'}
@@ -93,7 +127,7 @@ export const RegisterScreen = ({ navigation }: any) => {
                       style={{ marginRight: 8 }}
                     />
                     <Text style={[styles.roleText, active && styles.roleTextActive]}>
-                      {r.toLowerCase()}
+                      {option.toLowerCase()}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -119,12 +153,7 @@ export const RegisterScreen = ({ navigation }: any) => {
             ) : (
               <View style={styles.buttonContent}>
                 <Text style={styles.buttonText}>Create workspace</Text>
-                <Ionicons
-                  name="arrow-forward"
-                  size={18}
-                  color={colors.white}
-                  style={{ marginLeft: 8 }}
-                />
+                <Ionicons name="arrow-forward" size={18} color={colors.white} style={{ marginLeft: 8 }} />
               </View>
             )}
           </TouchableOpacity>
@@ -137,10 +166,7 @@ export const RegisterScreen = ({ navigation }: any) => {
           </View>
         </View>
 
-        <TouchableOpacity
-          style={styles.linkButton}
-          onPress={() => navigation.navigate('Login')}
-        >
+        <TouchableOpacity style={styles.linkButton} onPress={() => navigation.navigate('Login')}>
           <Text style={styles.linkText}>
             Already operating a campus? <Text style={styles.linkTextBold}>Sign in</Text>
           </Text>
@@ -148,14 +174,14 @@ export const RegisterScreen = ({ navigation }: any) => {
       </ScrollView>
     </KeyboardAvoidingView>
   );
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
+};
 
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          {success ? <Text style={styles.success}>Registration successful! Redirecting...</Text> : null}
-
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  scrollView: {
     flexGrow: 1,
     paddingHorizontal: 24,
     paddingTop: 70,
@@ -320,38 +346,6 @@ export const RegisterScreen = ({ navigation }: any) => {
   },
   linkTextBold: {
     color: colors.secondary,
-    fontWeight: '700',
-  },
-    marginTop: 10,
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  buttonText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.white,
-  },
-  error: {
-    color: colors.error,
-    fontSize: 14,
-    marginBottom: 10,
-  },
-  success: {
-    color: colors.success,
-    fontSize: 14,
-    marginBottom: 10,
-  },
-  linkButton: {
-    marginTop: 20,
-    alignItems: 'center',
-  },
-  linkText: {
-    fontSize: 14,
-    color: colors.textSecondary,
-  },
-  linkTextBold: {
-    color: colors.primary,
     fontWeight: '700',
   },
 });
